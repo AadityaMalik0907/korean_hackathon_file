@@ -1,11 +1,7 @@
 import math
-import re
-from collections import Counter
-from typing import Dict, List, Tuple, Set
+from typing import List, Dict, Tuple
 
-# SKILL_ALIASES mapping as provided
 SKILL_ALIASES = {
-    # Languages
     "python": "python",
     "pyhton": "python",
     "java": "java",
@@ -18,8 +14,6 @@ SKILL_ALIASES = {
     "cpp": "cpp",
     "r": "r",
     "kotlin": "kotlin",
-    
-    # ML / Data
     "machinelearning": "machine_learning",
     "machine learning": "machine_learning",
     "ml": "machine_learning",
@@ -48,8 +42,6 @@ SKILL_ALIASES = {
     "powerbi": "data_visualization",
     "pandas": "pandas",
     "numpy": "numpy",
-    
-    # Web — Frontend
     "react": "react",
     "reacts": "react",
     "reactjs": "react",
@@ -64,8 +56,6 @@ SKILL_ALIASES = {
     "css": "html_css",
     "jest": "jest",
     "graphql": "graphql",
-    
-    # Web — Backend
     "node.js": "nodejs",
     "nodejs": "nodejs",
     "node js": "nodejs",
@@ -76,8 +66,6 @@ SKILL_ALIASES = {
     "rest": "rest_api",
     "restapi": "rest_api",
     "microservices": "microservices",
-    
-    # Databases
     "sql": "sql",
     "mysql": "mysql",
     "mysq": "mysql",
@@ -85,8 +73,6 @@ SKILL_ALIASES = {
     "postgres": "postgresql",
     "mongodb": "mongodb",
     "redis": "redis",
-    
-    # DevOps / Cloud
     "docker": "docker",
     "kubernetes": "kubernetes",
     "kubernates": "kubernetes",
@@ -95,69 +81,31 @@ SKILL_ALIASES = {
     "cicd": "ci_cd",
     "ci cd": "ci_cd",
     "aws": "aws",
-    
-    # Mobile
     "android": "android",
     "firebase": "firebase",
-    
-    # CS Fundamentals
     "algorithms": "algorithms",
     "algoritms": "algorithms",
     "data structure": "data_structures",
     "data structures": "data_structures",
     "competitive programming": "competitive_programming",
-    
-    # Design
     "ui/ux": "ui_ux",
     "ui ux": "ui_ux",
     "figma": "figma",
 }
 
-# Resume data
 RESUMES = {
-    "01": {
-        "name": "Arjun Sharma",
-        "skills": "Pyhton, MachineLearning, SQL, pandas, numpy, Deep-learning"
-    },
-    "02": {
-        "name": "Priya Nair",
-        "skills": "JavaScrpit, Reacts, Node.JS, MongoDb, REST api, HTML/CSS"
-    },
-    "03": {
-        "name": "Rahul Gupta",
-        "skills": "Java, Spring Boot, MySql, Microservices, Docker, kubernates"
-    },
-    "04": {
-        "name": "Sneha Patel",
-        "skills": "Python, TensorFlow, Keras, NLP, BERT, data-viz, matplotlib"
-    },
-    "05": {
-        "name": "Vikram Singh",
-        "skills": "C++, Algoritms, Data Structure, competitive programming, python"
-    },
-    "06": {
-        "name": "Ananya Krishnan",
-        "skills": "javascript, vue.js, python, flask, PostgreSQL, AWS, CI/CD"
-    },
-    "07": {
-        "name": "Karan Mehta",
-        "skills": "Python, Sklearn, XGboost, feature engineering, SQL, tableau"
-    },
-    "08": {
-        "name": "Deepika Rao",
-        "skills": "Java, Android, Kotlin, Firebase, REST, UI/UX, figma"
-    },
-    "09": {
-        "name": "Aditya Kumar",
-        "skills": "Reactjs, TypeScrpit, GraphQL, redux, tailwind, nodejs, jest"
-    },
-    "10": {
-        "name": "Meera Iyer",
-        "skills": "python, R, statistics, ML, regression, clustering, Power-BI"
-    }
+    "01": {"name": "Arjun Sharma", "skills": "Pyhton, MachineLearning, SQL, pandas, numpy, Deep-learning"},
+    "02": {"name": "Priya Nair", "skills": "JavaScrpit, Reacts, Node.JS, MongoDb, REST api, HTML/CSS"},
+    "03": {"name": "Rahul Gupta", "skills": "Java, Spring Boot, MySql, Microservices, Docker, kubernates"},
+    "04": {"name": "Sneha Patel", "skills": "Python, TensorFlow, Keras, NLP, BERT, data-viz, matplotlib"},
+    "05": {"name": "Vikram Singh", "skills": "C++, Algoritms, Data Structure, competitive programming, python"},
+    "06": {"name": "Ananya Krishnan", "skills": "javascript, vue.js, python, flask, PostgreSQL, AWS, CI/CD"},
+    "07": {"name": "Karan Mehta", "skills": "Python, Sklearn, XGboost, feature engineering, SQL, tableau"},
+    "08": {"name": "Deepika Rao", "skills": "Java, Android, Kotlin, Firebase, REST, UI/UX, figma"},
+    "09": {"name": "Aditya Kumar", "skills": "Reactjs, TypeScrpit, GraphQL, redux, tailwind, nodejs, jest"},
+    "10": {"name": "Meera Iyer", "skills": "python, R, statistics, ML, regression, clustering, Power-BI"}
 }
 
-# Job descriptions
 JOB_DESCRIPTIONS = {
     "JD-1": {
         "company": "Kakao",
@@ -177,127 +125,101 @@ JOB_DESCRIPTIONS = {
 }
 
 
-def normalize_skills(raw_skills: str) -> List[str]:
+def normalize_skills(text: str, verbose: bool = False) -> List[str]:
     """
-    Step 1: Normalize skills
-    - Split on commas
-    - Lowercase
-    - Match multi-word phrases first
-    - Apply SKILL_ALIASES
-    - Discard unknown tokens
+    Normalize and deduplicate skills from comma-separated text.
+    Handles multi-word phrases correctly.
     """
-    # Split by comma and strip whitespace
-    tokens = [token.strip().lower() for token in raw_skills.split(',')]
+    # Get multi-word phrases sorted by length (longest first)
+    multi_word_phrases = sorted(
+        [k for k in SKILL_ALIASES.keys() if ' ' in k],
+        key=len,
+        reverse=True
+    )
+    
+    tokens = [token.strip().lower() for token in text.split(',')]
     
     normalized = []
+    discarded = []
     
     for token in tokens:
-        # Try to find multi-word phrases first (sort by length descending)
         matched = False
         
-        # Check if the token exists in SKILL_ALIASES
-        if token in SKILL_ALIASES:
-            canonical = SKILL_ALIASES[token]
-            normalized.append(canonical)
+        # Try multi-word phrases first
+        for phrase in multi_word_phrases:
+            if token == phrase:
+                normalized.append(SKILL_ALIASES[phrase])
+                matched = True
+                break
+        
+        # Try single token if no multi-word match
+        if not matched and token in SKILL_ALIASES:
+            normalized.append(SKILL_ALIASES[token])
             matched = True
         
-        # If not matched, discard (as per requirements)
+        if not matched and token:
+            discarded.append(token)
     
-    return normalized
-
-
-def deduplicate_skills(skills: List[str]) -> List[str]:
-    """
-    Step 2: Remove duplicate canonical skills
-    """
-    # Preserve order while removing duplicates
+    # Deduplicate while preserving order
     seen = set()
-    deduplicated = []
-    for skill in skills:
+    result = []
+    for skill in normalized:
         if skill not in seen:
             seen.add(skill)
-            deduplicated.append(skill)
-    return deduplicated
-
-
-def build_vocabulary(all_resume_skills: Dict[str, List[str]]) -> List[str]:
-    """
-    Step 3: Build vocabulary from all normalized, deduplicated resume skills
-    Sort alphabetically
-    """
-    all_skills = set()
-    for skills in all_resume_skills.values():
-        all_skills.update(skills)
+            result.append(skill)
     
-    return sorted(all_skills)
+    if verbose and discarded:
+        print(f"  ⚠ Discarded: {discarded}")
+    
+    return result
 
 
-def compute_tf_idf(resume_skills: Dict[str, List[str]], vocabulary: List[str]) -> Dict[str, List[float]]:
-    """
-    Step 4: Compute TF-IDF vectors for resumes
-    TF = 1 / N (where N = number of unique skills in resume)
-    IDF = ln(10 / df)
-    TF-IDF = TF × IDF
-    """
+def build_vocabulary(resume_skills: Dict[str, List[str]]) -> List[str]:
+    """Build sorted vocabulary from all resume skills."""
+    return sorted({
+        skill
+        for skills in resume_skills.values()
+        for skill in skills
+    })
+
+
+def compute_idf(vocabulary: List[str], resume_skills: Dict[str, List[str]]) -> Dict[str, float]:
+    """Compute IDF for each skill in vocabulary."""
     num_resumes = len(resume_skills)
     
-    # Calculate document frequency for each skill
-    df = {}
-    for skill in vocabulary:
-        df[skill] = sum(1 for skills in resume_skills.values() if skill in skills)
+    df = {
+        skill: sum(skill in skills for skills in resume_skills.values())
+        for skill in vocabulary
+    }
     
-    # Calculate IDF for each skill
-    idf = {}
-    for skill in vocabulary:
-        idf[skill] = math.log(num_resumes / df[skill])
-    
-    # Calculate TF-IDF vectors
-    tfidf_vectors = {}
-    for resume_id, skills in resume_skills.items():
-        vector = []
-        n = len(skills)  # Number of unique skills in resume
-        
-        for skill in vocabulary:
-            if skill in skills:
-                tf = 1 / n
-                tfidf = tf * idf[skill]
-                vector.append(tfidf)
-            else:
-                vector.append(0.0)
-        
-        tfidf_vectors[resume_id] = vector
-    
-    return tfidf_vectors
+    return {
+        skill: math.log(num_resumes / df[skill])
+        for skill in vocabulary
+    }
 
 
-def build_jd_vector(jd_skills_text: str, vocabulary: List[str]) -> List[int]:
-    """
-    Step 5: Build binary vector for job description
-    """
-    # Normalize JD skills
-    jd_skills = normalize_skills(jd_skills_text)
-    jd_skills = deduplicate_skills(jd_skills)
+def compute_tfidf_vector(skills: List[str], vocabulary: List[str], idf: Dict[str, float]) -> List[float]:
+    """Compute TF-IDF vector for a list of skills."""
+    n = len(skills)
+    if n == 0:
+        return [0.0] * len(vocabulary)
     
-    # Create binary vector
-    vector = []
-    for skill in vocabulary:
-        if skill in jd_skills:
-            vector.append(1)
-        else:
-            vector.append(0)
-    
-    return vector
+    return [
+        (1 / n) * idf[skill] if skill in skills else 0.0
+        for skill in vocabulary
+    ]
+
+
+def build_binary_vector(skills: List[str], vocabulary: List[str]) -> List[int]:
+    """Build binary vector for job description."""
+    skills_set = set(skills)
+    return [1 if skill in skills_set else 0 for skill in vocabulary]
 
 
 def cosine_similarity(vec_a: List[float], vec_b: List[int]) -> float:
-    """
-    Step 6: Compute cosine similarity
-    Cosine(A, B) = (A · B) / (|A| × |B|)
-    """
-    # Dot product
+    """Compute cosine similarity between two vectors."""
     dot_product = sum(a * b for a, b in zip(vec_a, vec_b))
     
-    # Euclidean norms
     norm_a = math.sqrt(sum(a * a for a in vec_a))
     norm_b = math.sqrt(sum(b * b for b in vec_b))
     
@@ -307,82 +229,104 @@ def cosine_similarity(vec_a: List[float], vec_b: List[int]) -> float:
     return dot_product / (norm_a * norm_b)
 
 
-def main():
-    """
-    Main execution flow
-    """
-    print("=" * 80)
-    print("RESUME MATCHING ENGINE - REDROB AI CAMPUS HACKATHON")
-    print("=" * 80)
-    print()
+def match_resumes_to_jd(
+    jd_id: str,
+    jd_data: Dict,
+    resume_vectors: Dict[str, List[float]],
+    vocabulary: List[str],
+    verbose: bool = False
+) -> List[Tuple[str, float]]:
+    jd_skills = normalize_skills(jd_data["skills"])
+    jd_vector = build_binary_vector(jd_skills, vocabulary)
     
-    # Step 1 & 2: Normalize and deduplicate skills for all resumes
-    print("Step 1 & 2: Normalizing and deduplicating resume skills...")
-    normalized_resumes = {}
-    for resume_id, resume_data in RESUMES.items():
-        normalized = normalize_skills(resume_data["skills"])
-        deduplicated = deduplicate_skills(normalized)
-        normalized_resumes[resume_id] = deduplicated
-        print(f"  {resume_data['name']}: {len(deduplicated)} unique skills")
-    print()
-    
-    # Step 3: Build vocabulary
-    print("Step 3: Building vocabulary...")
-    vocabulary = build_vocabulary(normalized_resumes)
-    print(f"  Total vocabulary size: {len(vocabulary)}")
-    print(f"  Vocabulary: {vocabulary[:10]}... (showing first 10)")
-    print()
-    
-    # Step 4: Compute TF-IDF vectors
-    print("Step 4: Computing TF-IDF vectors for resumes...")
-    tfidf_vectors = compute_tf_idf(normalized_resumes, vocabulary)
-    print(f"  Computed TF-IDF vectors for {len(tfidf_vectors)} resumes")
-    print()
-    
-    # Step 5 & 6: Process each job description
-    print("Step 5 & 6: Matching resumes to job descriptions...")
-    print("=" * 80)
-    print()
-    
-    results = {}
-    
-    for jd_id, jd_data in JOB_DESCRIPTIONS.items():
-        print(f"{jd_id} — {jd_data['company']} ({jd_data['role']})")
-        
-        # Build JD vector
-        jd_vector = build_jd_vector(jd_data["skills"], vocabulary)
-        
-        # Calculate similarity scores for all resumes
-        scores = []
-        for resume_id, tfidf_vec in tfidf_vectors.items():
-            similarity = cosine_similarity(tfidf_vec, jd_vector)
-            candidate_name = RESUMES[resume_id]["name"]
-            scores.append((candidate_name, similarity))
-        
-        # Sort by similarity (descending), then by name (ascending) for ties
-        scores.sort(key=lambda x: (-x[1], x[0]))
-        
-        # Get top 3
-        top_3 = scores[:3]
-        results[jd_id] = top_3
-        
-        # Format output
-        output = ", ".join([f"{name}({score:.2f})" for name, score in top_3])
-        print(output)
+    if verbose:
+        print(f"\n{jd_id} — {jd_data['company']} ({jd_data['role']})")
+        print(f"JD Skills ({len(jd_skills)}): {jd_skills}")
         print()
+    scores = []
+    for rid, rvec in resume_vectors.items():
+        score = cosine_similarity(rvec, jd_vector)
+        name = RESUMES[rid]["name"]
+        
+        if verbose:
+            resume_skills_list = normalize_skills(RESUMES[rid]["skills"])
+            matching = set(resume_skills_list) & set(jd_skills)
+            print(f"  {name:20s} | Score: {score:.4f} | Matches: {len(matching)}/{len(jd_skills)} | {sorted(matching)}")
+        scores.append((name, round(score, 2)))
+    scores.sort(key=lambda x: (-x[1], x[0]))
     
-    print("=" * 80)
-    print("FINAL RESULTS")
+    return scores
+
+
+def main(verbose: bool = True):
+    """Main execution with optional verbose output."""
+    
+    if verbose:
+        print("=" * 80)
+        print("RESUME MATCHING ENGINE")
+        print("=" * 80)
+        print("\nSTEP 1-2: Normalizing & Deduplicating Skills")
+        print("-" * 80)
+    
+    # Normalize all resume skills
+    resume_skills = {}
+    for rid, data in RESUMES.items():
+        if verbose:
+            print(f"{rid}. {data['name']:20s} | Raw: {data['skills'][:50]}...")
+        
+        skills = normalize_skills(data["skills"], verbose=verbose)
+        resume_skills[rid] = skills
+        
+        if verbose:
+            print(f"    Normalized ({len(skills)}): {skills}")
+    
+    # Build vocabulary
+    vocabulary = build_vocabulary(resume_skills)
+    
+    if verbose:
+        print(f"\nSTEP 3: Building Vocabulary")
+        print("-" * 80)
+        print(f"Vocabulary Size: {len(vocabulary)}")
+        print(f"Skills: {vocabulary}")
+    
+    # Compute IDF
+    idf = compute_idf(vocabulary, resume_skills)
+    
+    if verbose:
+        print(f"\nSTEP 4: Computing TF-IDF Vectors")
+        print("-" * 80)
+        print(f"Sample IDF values:")
+        for skill in list(vocabulary)[:5]:
+            print(f"  {skill}: {idf[skill]:.4f}")
+    
+    # Build TF-IDF vectors for all resumes
+    resume_vectors = {
+        rid: compute_tfidf_vector(skills, vocabulary, idf)
+        for rid, skills in resume_skills.items()
+    }
+    
+    if verbose:
+        print(f"\nSTEP 5-6: Matching Resumes to Job Descriptions")
+        print("=" * 80)
+    
+    # Match each JD
+    all_results = {}
+    for jd_id, jd_data in JOB_DESCRIPTIONS.items():
+        scores = match_resumes_to_jd(jd_id, jd_data, resume_vectors, vocabulary, verbose)
+        all_results[jd_id] = scores[:3]
+    
+    # Print final results
+    print("\n" + "=" * 80)
+    print("FINAL RESULTS FOR SUBMISSION")
     print("=" * 80)
     print()
     
     for jd_id, jd_data in JOB_DESCRIPTIONS.items():
+        top3 = all_results[jd_id]
         print(f"{jd_id} — {jd_data['company']} ({jd_data['role']})")
-        top_3 = results[jd_id]
-        output = ", ".join([f"{name}({score:.2f})" for name, score in top_3])
-        print(output)
+        print(", ".join(f"{name}({score:.2f})" for name, score in top3))
         print()
 
 
 if __name__ == "__main__":
-    main()
+    main(verbose=True)
